@@ -1,0 +1,17 @@
+name: example-domains
+data_type: text
+seed_urls:
+  - https://www.iana.org/help/example-domains
+allowed_hosts:
+  - www.iana.org
+target_records: 1
+crawl:
+  max_pages: 1
+  max_depth: 0
+  delay_seconds: 1.0
+  concurrency_per_domain: 1
+quality:
+  language: en
+  min_words: 30
+  min_characters: 150
+  deduplicate: true
