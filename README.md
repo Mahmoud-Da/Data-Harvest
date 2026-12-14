@@ -165,6 +165,33 @@ table = pq.read_table("runs/<job-name>-<run-id>/dataset.parquet")
 print(table.num_rows)
 ```
 
+## Apple-tree image dataset
+
+The apple-tree collector uses published drone photos, annotated aerial crops, and
+ground-level orchard photos. Each candidate records the source archive, author credits,
+license, viewing direction, and the changes made when exporting it as JPEG.
+[Drone photos](https://zenodo.org/records/6802308) ·
+[Annotated aerial crops](https://zenodo.org/records/10069983) ·
+[Ground-level photos](https://huggingface.co/datasets/ATB-Potsdam/IRRIWELL_LA)
+
+1. Run `make install` and `make apple-collect`. The collector downloads up to 1,300
+   candidates per view and saves progress in `runs/apple-work/`. Large downloads can take
+   time. Rerun the command to continue from the cached candidates. Set `APPLE_LIMIT` to a
+   higher number if you need more candidates, or set `APPLE_VIEW=aerial` or `APPLE_VIEW=side`
+   to collect one view.
+2. Run `make apple-review`. Open the contact sheets in `runs/apple-work/sheets/` and check
+   the original candidate images when the sheet is unclear. In `runs/apple-work/review.csv`,
+   set the `decision` column to `accept` only after confirming the apple tree, view, and
+   source license. Use `reject` to record an exclusion. Rerunning the review command
+   preserves decisions for existing candidates.
+3. Run `make apple-publish` once you have 1,000 approved, unique images per view. It writes
+   the images, `manifest.json`, `ATTRIBUTION.md`, and `apple-tree-dataset.zip` under
+   `runs/apple-tree-export/`. The ZIP stores the reviewed JPEGs byte for byte.
+
+For a small trial, set `APPLE_LIMIT=5` on the collection command and
+`APPLE_TARGET=1` when publishing. Use the same `APPLE_WORK` directory for all three
+commands. Set `APPLE_OUTPUT` to a fresh destination for each export.
+
 ## Development
 
 ```sh

@@ -4,10 +4,18 @@ PIPENV ?= pipenv
 JOB ?= examples/text-job.yaml
 OUTPUT ?= runs
 LOG_LEVEL ?= INFO
+APPLE_WORK ?= runs/apple-work
+APPLE_OUTPUT ?= runs/apple-tree-export
+APPLE_LIMIT ?= 1300
+APPLE_TARGET ?= 1000
+APPLE_VIEW ?= both
+APPLE_WORKERS ?= 4
 
 export JOB OUTPUT LOG_LEVEL
+export APPLE_WORK APPLE_OUTPUT APPLE_LIMIT APPLE_TARGET APPLE_VIEW APPLE_WORKERS
 
 .PHONY: help install install-dev validate run verify test lint format check lock
+.PHONY: apple-collect apple-review apple-publish
 
 help:
 	@printf '%s\n' 'make install       Install locked runtime dependencies' \
@@ -20,6 +28,9 @@ help:
 		'make lint          Check lint and formatting' \
 		'make format        Format Python files' \
 		'make lock          Regenerate Pipfile.lock' \
+		'make apple-collect Download licensed apple-tree image candidates' \
+		'make apple-review  Prepare contact sheets and review.csv' \
+		'make apple-publish Package manually approved images and credits' \
 		'' 'Example: make run JOB=examples/text-job.yaml OUTPUT=runs LOG_LEVEL=WARNING'
 
 install:
@@ -33,6 +44,17 @@ validate:
 
 run:
 	$(PIPENV) run data-harvest run "$$JOB" --output "$$OUTPUT" --log-level "$$LOG_LEVEL"
+
+apple-collect:
+	$(PIPENV) run data-harvest-apples --work "$$APPLE_WORK" collect \
+		--limit "$$APPLE_LIMIT" --view "$$APPLE_VIEW" --workers "$$APPLE_WORKERS"
+
+apple-review:
+	$(PIPENV) run data-harvest-apples --work "$$APPLE_WORK" review
+
+apple-publish:
+	$(PIPENV) run data-harvest-apples --work "$$APPLE_WORK" publish \
+		--target "$$APPLE_TARGET" --output "$$APPLE_OUTPUT"
 
 verify:
 	$(PIPENV) verify

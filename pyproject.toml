@@ -12,6 +12,7 @@ license = "Apache-2.0"
 dependencies = [
     "Scrapy>=2.20,<3",
     "lingua-language-detector>=2,<3",
+    "Pillow>=12,<14",
     "pydantic>=2.10,<3",
     "pyarrow>=18,<27",
     "PyYAML>=6,<7",
@@ -20,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 data-harvest = "data_harvest.cli:main"
+data-harvest-apples = "data_harvest.apple_images:main"
 
 [tool.ruff]
 target-version = "py311"
