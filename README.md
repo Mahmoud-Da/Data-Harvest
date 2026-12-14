@@ -7,17 +7,116 @@ reasons, and request failures.
 
 ## Quick start
 
-Install Python 3.13 and Pipenv, then run these commands from the repository root.
+Install Python 3.13, Pipenv, and GNU Make, then run these commands from the repository root.
 
 ```sh
-pipenv sync
-pipenv run data-harvest validate examples/text-job.yaml
-pipenv run data-harvest run examples/text-job.yaml
+make install
+make validate
+make run
 ```
 
 The example extracts text from one public IANA help page. Copy
 [`examples/text-job.yaml`](examples/text-job.yaml) and replace its source and quality settings
-for your dataset. Use `--output PATH` to choose where runs are written.
+for your dataset.
+
+```sh
+make run JOB=path/to/job.yaml OUTPUT=runs LOG_LEVEL=WARNING
+```
+
+Run `make help` to see the available commands. You can also use Pipenv directly,
+for example `pipenv run data-harvest --help`.
+
+## How it works
+
+### Data relationships
+
+A YAML job can be run multiple times. Each completed run publishes one report and one
+Parquet dataset, which can contain zero or more accepted text records.
+
+```mermaid
+erDiagram
+    JOB ||--|| CRAWL_SETTINGS : defines
+    JOB ||--|| QUALITY_SETTINGS : defines
+    JOB ||--o{ CRAWL_RUN : configures
+    CRAWL_RUN ||--|| PARQUET_DATASET : writes
+    CRAWL_RUN ||--|| RUN_REPORT : writes
+    PARQUET_DATASET ||--o{ TEXT_RECORD : contains
+
+    JOB {
+        string name
+        string data_type
+        string[] seed_urls
+        string[] allowed_hosts
+        int target_records
+    }
+    CRAWL_SETTINGS {
+        int max_pages
+        int max_depth
+        float delay_seconds
+        int concurrency_per_domain
+    }
+    QUALITY_SETTINGS {
+        string language
+        int min_words
+        int min_characters
+        boolean deduplicate
+    }
+    CRAWL_RUN {
+        string run_id
+        datetime started_at
+        datetime finished_at
+        string finish_reason
+    }
+    PARQUET_DATASET {
+        string filename "dataset.parquet"
+    }
+    TEXT_RECORD {
+        string content_sha256
+        string source_url
+        datetime fetched_at
+        string title
+        string text
+        string language
+        int word_count
+        int character_count
+    }
+    RUN_REPORT {
+        string filename "report.json"
+        object job
+        int accepted_records
+        boolean target_reached
+        object rejections
+        object failed_requests
+    }
+```
+
+### Crawl workflow
+
+The crawler can follow eligible links from an HTML page even if its text fails the
+quality checks. The run ends when it reaches the record target or runs out of eligible
+URLs within the crawl limits.
+
+```mermaid
+flowchart TD
+    A["Read YAML job"] --> B{"Configuration valid?"}
+    B -->|No| C["Show validation errors"]
+    B -->|Yes| D["Queue seed URLs within the page budget"]
+    D --> E{"URLs left to process?"}
+    E -->|No| O["Publish dataset.parquet and report.json"]
+    E -->|Yes| F["Apply host scope and robots.txt rules, then fetch"]
+    F --> G{"HTML response?"}
+    G -->|No| H["Count the request failure or non-HTML rejection"]
+    H --> E
+    G -->|Yes| I["Extract main text and apply quality rules"]
+    I --> J{"Text accepted?"}
+    J -->|No| K["Count the rejection reason"]
+    J -->|Yes| L["Add the record to the dataset"]
+    L --> M{"Target reached?"}
+    M -->|Yes| O
+    M -->|No| N["Queue eligible links within crawl limits"]
+    K --> N
+    N --> E
+```
 
 ## Job settings
 
@@ -50,7 +149,7 @@ Each completed run writes two files under `runs/<job-name>-<run-id>/`.
 A run that finishes below its target still writes both files, including a valid empty
 Parquet dataset when no pages qualify.
 
-| Exit code | Meaning |
+| CLI exit code | Meaning |
 | --- | --- |
 | `0` | Job validated or crawl reached its target. |
 | `1` | Run failed. |
@@ -69,13 +168,10 @@ print(table.num_rows)
 ## Development
 
 ```sh
-pipenv sync --dev
-pipenv verify
-pipenv run pytest
-pipenv run ruff check .
-pipenv run ruff format --check .
+make install-dev
+make check
 ```
 
 The integration tests use a local HTTP server. Application dependency constraints
 live in `pyproject.toml` and development tools are declared in `Pipfile`.
-Run `pipenv lock` after changing either set of dependencies and commit `Pipfile.lock`.
+Run `make lock` after changing either set of dependencies and commit `Pipfile.lock`.
